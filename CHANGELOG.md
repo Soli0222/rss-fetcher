@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.5](https://github.com/Soli0222/rss-fetcher/compare/v1.5.4...v1.5.5) (2026-12-11)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update go github.com/mmcdole/gofeed to v1.7.0 ([#119](https://github.com/Soli0222/rss-fetcher/issues/119)) ([1a7f853](https://github.com/Soli0222/rss-fetcher/commit/1a7f853ff1a2c387ad3032c88cf13b34e62277aa))
+* **deps:** update go github.com/mmcdole/gofeed to v2 ([#123](https://github.com/Soli0222/rss-fetcher/issues/123)) ([088e95d](https://github.com/Soli0222/rss-fetcher/commit/088e95ddc76344194e75c5f4e6529627e53c9dba))
+
 ## [1.5.4](https://github.com/Soli0222/rss-fetcher/compare/v1.5.3...v1.5.4) (2026-12-05)
 
 

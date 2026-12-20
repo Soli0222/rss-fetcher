@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.6](https://github.com/Soli0222/rss-fetcher/compare/v1.5.5...v1.5.6) (2026-12-18)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update docker alpine to v3.25.1 ([#128](https://github.com/Soli0222/rss-fetcher/issues/128)) ([7a299e8](https://github.com/Soli0222/rss-fetcher/commit/7a299e88e081074e4e3d52d86c5252c6311b972d))
+* **deps:** update go github.com/mmcdole/gofeed/v2 to v2.0.1 ([#126](https://github.com/Soli0222/rss-fetcher/issues/126)) ([b27a29b](https://github.com/Soli0222/rss-fetcher/commit/b27a29b44b4997b2b27c9e452c00e3bf57a6e00b))
+
 ## [1.5.5](https://github.com/Soli0222/rss-fetcher/compare/v1.5.4...v1.5.5) (2026-12-11)
 
 

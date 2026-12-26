@@ -1,3 +1,4 @@
+// Package config loads the feed and webhook YAML files with application defaults.
 package config
 
 import (
@@ -8,6 +9,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// FeedsConfig defines polling, state storage, and initial notification policy.
 type FeedsConfig struct {
 	Feeds                           []Feed        `yaml:"feeds"`
 	Interval                        time.Duration `yaml:"interval"`
@@ -17,11 +19,13 @@ type FeedsConfig struct {
 	MaxNotificationsPerFeedPerRun   int           `yaml:"max_notifications_per_feed_per_run"`
 }
 
+// Feed identifies a source by URL and can give it a separate display name.
 type Feed struct {
 	Name string `yaml:"name"`
 	URL  string `yaml:"url"`
 }
 
+// Label returns the configured display name, or the URL for unnamed sources.
 func (f Feed) Label() string {
 	if f.Name != "" {
 		return f.Name
@@ -29,6 +33,7 @@ func (f Feed) Label() string {
 	return f.URL
 }
 
+// UnmarshalYAML accepts both an original bare URL and a named feed mapping.
 func (f *Feed) UnmarshalYAML(value *yaml.Node) error {
 	switch value.Kind {
 	case yaml.ScalarNode:
@@ -51,16 +56,19 @@ func (f *Feed) UnmarshalYAML(value *yaml.Node) error {
 	}
 }
 
+// StoreConfig selects in-memory or persistent Valkey storage.
 type StoreConfig struct {
 	Type     string `yaml:"type"` // "memory" or "valkey"
 	Address  string `yaml:"address"`
 	Password string `yaml:"password"`
 }
 
+// WebhooksConfig lists the destinations shared by all configured feeds.
 type WebhooksConfig struct {
 	Webhooks []Webhook `yaml:"webhooks"`
 }
 
+// Webhook configures one delivery endpoint, its payload provider, and its post interval.
 type Webhook struct {
 	Name         string        `yaml:"name"`
 	URL          string        `yaml:"url"`
@@ -69,11 +77,13 @@ type Webhook struct {
 	APIToken     string        `yaml:"api_token"` // Required for misskey
 }
 
+// AppConfig holds the settings loaded from the two configuration files.
 type AppConfig struct {
 	Feeds    *FeedsConfig
 	Webhooks *WebhooksConfig
 }
 
+// Load applies defaults before decoding and validates both files before startup.
 func Load(feedsPath, webhooksPath string) (*AppConfig, error) {
 	// Defaults
 	c := &AppConfig{

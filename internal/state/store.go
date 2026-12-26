@@ -1,3 +1,4 @@
+// Package state records per-feed notification baselines in memory or Valkey.
 package state
 
 import (
@@ -7,6 +8,7 @@ import (
 	"time"
 )
 
+// These statuses distinguish a baseline being observed from one ready for delivery.
 const (
 	StatusWarming = "warming"
 	StatusReady   = "ready"
@@ -17,6 +19,7 @@ const (
 // data-integrity failure and must NOT be treated as "first run".
 var ErrNoState = errors.New("no stored state for feed")
 
+// FeedState stores the last processed publication time and any warmup cutoff.
 type FeedState struct {
 	Version                  int       `json:"version"`
 	Status                   string    `json:"status"`
@@ -33,6 +36,7 @@ type Store interface {
 	SetFeedState(feedURL string, state FeedState) error
 }
 
+// NewWarmingState records the first baseline observation without sending notifications.
 func NewWarmingState(lastPublishedAt, notifyAfter time.Time) FeedState {
 	return FeedState{
 		Version:                  1,
@@ -43,10 +47,12 @@ func NewWarmingState(lastPublishedAt, notifyAfter time.Time) FeedState {
 	}
 }
 
+// NewReadyState allows notifications newer than the baseline, without an additional cutoff.
 func NewReadyState(lastPublishedAt time.Time) FeedState {
 	return NewReadyStateAfter(lastPublishedAt, time.Time{})
 }
 
+// NewReadyStateAfter retains the delivery cutoff when the baseline advances.
 func NewReadyStateAfter(lastPublishedAt, notifyAfter time.Time) FeedState {
 	return FeedState{
 		Version:                  1,
@@ -57,6 +63,7 @@ func NewReadyStateAfter(lastPublishedAt, notifyAfter time.Time) FeedState {
 	}
 }
 
+// DecodeFeedState reads a versioned state or migrates a legacy RFC3339 baseline.
 func DecodeFeedState(raw string) (FeedState, error) {
 	var st FeedState
 	if err := json.Unmarshal([]byte(raw), &st); err == nil {
@@ -82,6 +89,7 @@ func DecodeFeedState(raw string) (FeedState, error) {
 	return NewReadyState(t), nil
 }
 
+// EncodeFeedState writes versioned JSON, defaulting an unset version to 1.
 func EncodeFeedState(st FeedState) (string, error) {
 	if st.Version == 0 {
 		st.Version = 1
@@ -93,17 +101,20 @@ func EncodeFeedState(st FeedState) (string, error) {
 	return string(data), nil
 }
 
+// MemoryStore keeps concurrent feed state in memory until the process exits.
 type MemoryStore struct {
 	mu   sync.RWMutex
 	data map[string]FeedState
 }
 
+// NewMemoryStore creates an empty process-local store.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		data: make(map[string]FeedState),
 	}
 }
 
+// GetFeedState returns ErrNoState if the process has not recorded the feed.
 func (s *MemoryStore) GetFeedState(feedURL string) (FeedState, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -114,6 +125,7 @@ func (s *MemoryStore) GetFeedState(feedURL string) (FeedState, error) {
 	return st, nil
 }
 
+// SetFeedState replaces the snapshot for a feed URL and defaults its version.
 func (s *MemoryStore) SetFeedState(feedURL string, st FeedState) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

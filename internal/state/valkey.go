@@ -8,10 +8,12 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// ValkeyStore persists notification baselines across application restarts.
 type ValkeyStore struct {
 	client *redis.Client
 }
 
+// NewValkeyStore opens a client and checks connectivity before returning it.
 func NewValkeyStore(addr, password string) (*ValkeyStore, error) {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     addr,
@@ -29,6 +31,7 @@ func NewValkeyStore(addr, password string) (*ValkeyStore, error) {
 	return &ValkeyStore{client: rdb}, nil
 }
 
+// GetFeedState distinguishes missing keys from backend and decoding failures.
 func (s *ValkeyStore) GetFeedState(feedURL string) (FeedState, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -47,6 +50,7 @@ func (s *ValkeyStore) GetFeedState(feedURL string) (FeedState, error) {
 	return st, nil
 }
 
+// SetFeedState replaces a feed's persisted snapshot without setting an expiration.
 func (s *ValkeyStore) SetFeedState(feedURL string, st FeedState) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()

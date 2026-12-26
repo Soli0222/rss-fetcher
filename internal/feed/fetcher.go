@@ -1,3 +1,4 @@
+// Package feed polls RSS sources and uses their stored baselines to decide what to notify.
 package feed
 
 import (
@@ -29,6 +30,7 @@ var (
 	}, []string{"feed"})
 )
 
+// Fetcher polls feeds and delivers notifications according to the configured startup and burst policies.
 type Fetcher struct {
 	store                           state.Store
 	whClient                        *webhook.Client
@@ -39,6 +41,7 @@ type Fetcher struct {
 	maxNotificationsPerFeedPerRun   int
 }
 
+// NewFetcher uses the supplied store and shares the configured destinations across feeds.
 func NewFetcher(store state.Store, whClient *webhook.Client, webhooks []config.Webhook, feedsConfig *config.FeedsConfig) *Fetcher {
 	return &Fetcher{
 		store:                           store,
@@ -51,6 +54,7 @@ func NewFetcher(store state.Store, whClient *webhook.Client, webhooks []config.W
 	}
 }
 
+// ProcessFeed polls one feed and only notifies when its baseline is comparable.
 func (f *Fetcher) ProcessFeed(ctx context.Context, feedConfig config.Feed) {
 	feedURL := feedConfig.URL
 	feedLabel := feedConfig.Label()
@@ -106,6 +110,12 @@ func (f *Fetcher) ProcessFeed(ctx context.Context, feedConfig config.Feed) {
 		return
 	}
 
+	f.processReadyFeed(ctx, logger, feedConfig, feed.Title, items, feedState)
+}
+
+func (f *Fetcher) processReadyFeed(ctx context.Context, logger *slog.Logger, feedConfig config.Feed, feedTitle string, items []*gofeed.Item, feedState state.FeedState) {
+	feedURL := feedConfig.URL
+	feedLabel := feedConfig.Label()
 	newItems := itemsAfter(items, feedState.LastPublishedAt, feedState.NotifyAfter)
 	if len(newItems) == 0 {
 		logger.Debug("No new items")
@@ -126,7 +136,7 @@ func (f *Fetcher) ProcessFeed(ctx context.Context, feedConfig config.Feed) {
 
 	for _, item := range newItems {
 		payload := webhook.Payload{
-			FeedTitle:   feed.Title,
+			FeedTitle:   feedTitle,
 			ItemTitle:   item.Title,
 			ItemURL:     item.Link,
 			PublishedAt: *item.PublishedParsed,
@@ -197,6 +207,7 @@ func itemsAfter(items []*gofeed.Item, baseline, notifyAfter time.Time) []*gofeed
 	return out
 }
 
+// Run polls immediately and on each tick until ctx is canceled.
 func (f *Fetcher) Run(ctx context.Context, feeds []config.Feed, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

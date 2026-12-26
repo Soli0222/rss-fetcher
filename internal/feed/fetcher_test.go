@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -23,14 +24,13 @@ func TestWarmupSuppressesItemsPublishedBeforeWarmup(t *testing.T) {
 	var rss atomic.Value
 	rss.Store(rssFeed([]rssItem{{Title: "old", PublishedAt: old}}))
 
-	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		fmt.Fprint(w, rss.Load().(string))
+	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeRSS(t, w, rss.Load().(string))
 	}))
 	defer feedServer.Close()
 
 	var webhookCalls atomic.Int64
-	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		webhookCalls.Add(1)
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -81,14 +81,13 @@ func TestBurstSuppressionAdvancesBaselineWithoutNotifications(t *testing.T) {
 		{Title: "three", PublishedAt: baseline.Add(3 * time.Minute)},
 	}
 
-	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		fmt.Fprint(w, rssFeed(items))
+	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeRSS(t, w, rssFeed(items))
 	}))
 	defer feedServer.Close()
 
 	var webhookCalls atomic.Int64
-	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		webhookCalls.Add(1)
 		w.WriteHeader(http.StatusNoContent)
 	}))
@@ -126,9 +125,8 @@ func TestWebhookPayloadUsesRSSFeedTitleWhenConfiguredNameExists(t *testing.T) {
 	baseline := time.Now().Add(-1 * time.Hour).UTC().Truncate(time.Second)
 	newItem := baseline.Add(1 * time.Minute)
 
-	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/rss+xml")
-		fmt.Fprint(w, rssFeed([]rssItem{{Title: "new", PublishedAt: newItem}}))
+	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeRSS(t, w, rssFeed([]rssItem{{Title: "new", PublishedAt: newItem}}))
 	}))
 	defer feedServer.Close()
 
@@ -167,6 +165,68 @@ func TestWebhookPayloadUsesRSSFeedTitleWhenConfiguredNameExists(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("webhook was not called")
+	}
+}
+
+func TestReadyFeedStopsAfterStateWriteFailure(t *testing.T) {
+	baseline := time.Now().UTC().Truncate(time.Second)
+	items := []rssItem{
+		{Title: "first", PublishedAt: baseline.Add(time.Minute)},
+		{Title: "second", PublishedAt: baseline.Add(2 * time.Minute)},
+	}
+	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeRSS(t, w, rssFeed([]rssItem{items[1], items[0]}))
+	}))
+	defer feedServer.Close()
+
+	var calls atomic.Int64
+	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload webhook.Payload
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("decode payload: %v", err)
+		}
+		if count := calls.Add(1); count != 1 || payload.ItemTitle != "first" {
+			t.Errorf("notification %d: got %q, want only the earliest item", count, payload.ItemTitle)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer webhookServer.Close()
+
+	store := state.NewMemoryStore()
+	if err := store.SetFeedState(feedServer.URL, state.NewReadyState(baseline)); err != nil {
+		t.Fatal(err)
+	}
+	fetcher := NewFetcher(failingWriteStore{Store: store}, webhook.NewClient(), []config.Webhook{{
+		Name: "test",
+		URL:  webhookServer.URL,
+	}}, &config.FeedsConfig{})
+	fetcher.ProcessFeed(context.Background(), config.Feed{URL: feedServer.URL})
+
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("notification count = %d, want 1", got)
+	}
+	feedState, err := store.GetFeedState(feedServer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !feedState.LastPublishedAt.Equal(baseline) {
+		t.Fatalf("baseline = %s, want %s", feedState.LastPublishedAt, baseline)
+	}
+}
+
+type failingWriteStore struct {
+	state.Store
+}
+
+func (failingWriteStore) SetFeedState(string, state.FeedState) error {
+	return errors.New("test state write failure")
+}
+
+func writeRSS(t *testing.T, w http.ResponseWriter, body string) {
+	t.Helper()
+	w.Header().Set("Content-Type", "application/rss+xml")
+	if _, err := fmt.Fprint(w, body); err != nil {
+		t.Errorf("write RSS response: %v", err)
 	}
 }
 

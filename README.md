@@ -81,6 +81,17 @@ webhooks:
 
 ## 開発・ビルド
 
+### 外部認証なしのローカル QA
+
+リポジトリルートで `go.mod` に記載の Go を使います。ローカル QA では `httptest` とインメモリストアを使用します。実フィード、Webhook、Valkey は不要です。
+
+```sh
+go test -race -count=1 ./...
+go build ./...
+```
+
+テストとビルドは実サービスに接続せず完了します。 任意で `lefthook install` を実行するとコミット前に Go の lint を実行できます（CI と同じ版の `golangci-lint` が必要です）。手動では `lefthook run pre-commit` を実行します。
+
 ### 必要要件
 - Docker / Docker Compose
 - (ローカル開発の場合) Go 1.25+

@@ -1,3 +1,4 @@
+// Package webhook delivers new feed items using the destination provider's format.
 package webhook
 
 import (
@@ -5,12 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"rss-fetcher/internal/config"
 )
 
+// Payload holds the item and feed details for generic JSON and provider-specific messages.
 type Payload struct {
 	FeedTitle   string    `json:"feed_title"`
 	ItemTitle   string    `json:"item_title"`
@@ -18,10 +21,12 @@ type Payload struct {
 	PublishedAt time.Time `json:"published_at"`
 }
 
+// Client shares the HTTP transport across webhook destinations.
 type Client struct {
 	client *http.Client
 }
 
+// NewClient creates a client with a bounded time for each HTTP request.
 func NewClient() *Client {
 	return &Client{
 		client: &http.Client{
@@ -43,6 +48,7 @@ type MisskeyPayload struct {
 	Visibility string `json:"visibility,omitempty"` // public, home, followers, specified
 }
 
+// SendWithRateLimit posts a provider-specific message and waits after a successful response.
 func (c *Client) SendWithRateLimit(ctx context.Context, wh config.Webhook, payload Payload) error {
 	var body []byte
 	var err error
@@ -85,7 +91,12 @@ func (c *Client) SendWithRateLimit(ctx context.Context, wh config.Webhook, paylo
 	if err != nil {
 		return fmt.Errorf("failed to send webhook: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			// Cleanup cannot change the delivery result reported by the response.
+			slog.Debug("Failed to close webhook response body", "error", err)
+		}
+	}()
 
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("webhook responded with status: %d", resp.StatusCode)

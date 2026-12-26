@@ -1,3 +1,18 @@
 config/feeds.yaml
 config/webhooks.yaml
 .DS_Store
+.idea/
+.vscode/
+.env*
+!.env.example
+!.env.*.example
+
+# Generated output
+*.test
+/coverage.out
+/coverage/
+/bin/
+/build/
+/dist/
+/.cache/
+/rss-fetcher

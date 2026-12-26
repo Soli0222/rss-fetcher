@@ -1,3 +1,4 @@
+// Command server monitors RSS feeds and sends new items to configured webhooks.
 package main
 
 import (

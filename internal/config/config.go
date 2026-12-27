@@ -63,6 +63,16 @@ type StoreConfig struct {
 	Password string `yaml:"password"`
 }
 
+func (s *StoreConfig) applyValkeyPasswordFromEnv() error {
+	if password, ok := os.LookupEnv("RSS_FETCHER_VALKEY_PASSWORD"); s.Type == "valkey" && ok {
+		if password == "" {
+			return fmt.Errorf("RSS_FETCHER_VALKEY_PASSWORD must not be empty")
+		}
+		s.Password = password
+	}
+	return nil
+}
+
 // WebhooksConfig lists the destinations shared by all configured feeds.
 type WebhooksConfig struct {
 	Webhooks []Webhook `yaml:"webhooks"`
@@ -102,6 +112,9 @@ func Load(feedsPath, webhooksPath string) (*AppConfig, error) {
 	// Load Feeds
 	if err := loadYaml(feedsPath, c.Feeds); err != nil {
 		return nil, fmt.Errorf("failed to load feeds config: %w", err)
+	}
+	if err := c.Feeds.Store.applyValkeyPasswordFromEnv(); err != nil {
+		return nil, err
 	}
 
 	// Load Webhooks

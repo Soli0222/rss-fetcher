@@ -18,12 +18,14 @@ spec:
       {{- end }}
       labels:
         {{- include "rss-fetcher.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: fetcher
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "rss-fetcher.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -32,6 +34,18 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- $auth := .Values.valkey.auth }}
+          {{- if not .Values.valkey.enabled }}
+            {{- $auth = .Values.externalValkey.auth }}
+          {{- end }}
+          {{- if and (or .Values.valkey.enabled .Values.externalValkey.host) $auth.existingSecret }}
+          env:
+            - name: RSS_FETCHER_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $auth.existingSecret | quote }}
+                  key: {{ $auth.passwordKey | quote }}
+          {{- end }}
           ports:
             - name: metrics
               containerPort: {{ .Values.metrics.port }}

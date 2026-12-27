@@ -1,14 +1,19 @@
 # rss-fetcher
 
-![Version: 0.3.3](https://img.shields.io/badge/Version-0.3.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.3.1](https://img.shields.io/badge/AppVersion-1.3.1-informational?style=flat-square)
+![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.5.7](https://img.shields.io/badge/AppVersion-1.5.7-informational?style=flat-square)
 
 A Helm chart for RSS Fetcher application
+
+## Source Code
+
+* <https://github.com/Soli0222/rss-fetcher>
 
 ## Values
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | affinity | object | `{}` |  |
+| automountServiceAccountToken | bool | `false` |  |
 | config.existingSecret | string | `""` |  |
 | config.feeds[0].name | string | `"nytimes-technology"` |  |
 | config.feeds[0].url | string | `"https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml"` |  |
@@ -26,6 +31,8 @@ A Helm chart for RSS Fetcher application
 | config.webhooks[1].post_interval | string | `"2s"` |  |
 | config.webhooks[1].provider | string | `"discord"` |  |
 | config.webhooks[1].url | string | `"https://discord.com/api/webhooks/..."` |  |
+| externalValkey.auth.existingSecret | string | `""` | Name of an existing Secret with the password for the external Valkey. |
+| externalValkey.auth.passwordKey | string | `"password"` | Key containing the nonempty external Valkey password. |
 | externalValkey.host | string | `""` |  |
 | externalValkey.port | int | `6379` |  |
 | fullnameOverride | string | `""` |  |
@@ -42,23 +49,39 @@ A Helm chart for RSS Fetcher application
 | nameOverride | string | `""` |  |
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
-| podSecurityContext | object | `{}` |  |
+| podSecurityContext.runAsGroup | int | `65532` |  |
+| podSecurityContext.runAsNonRoot | bool | `true` |  |
+| podSecurityContext.runAsUser | int | `65532` |  |
+| podSecurityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
 | resources | object | `{}` |  |
-| securityContext | object | `{}` |  |
+| securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| securityContext.capabilities.drop[0] | string | `"ALL"` |  |
+| securityContext.readOnlyRootFilesystem | bool | `true` |  |
 | service.port | int | `80` |  |
 | service.type | string | `"ClusterIP"` |  |
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.create | bool | `true` |  |
 | serviceAccount.name | string | `""` |  |
 | tolerations | list | `[]` |  |
+| valkey.auth.existingSecret | string | `""` | Name of an existing Secret to enable password authentication. |
+| valkey.auth.passwordKey | string | `"password"` | Key containing the nonempty Valkey password. |
 | valkey.enabled | bool | `true` |  |
 | valkey.image.pullPolicy | string | `"IfNotPresent"` |  |
 | valkey.image.repository | string | `"valkey/valkey"` |  |
 | valkey.image.tag | string | `"9.1.0-alpine3.23"` |  |
+| valkey.networkPolicy.enabled | bool | `true` | Restrict access to the RSS Fetcher pods of this release. |
 | valkey.persistence.accessMode | string | `"ReadWriteOnce"` |  |
 | valkey.persistence.enabled | bool | `false` |  |
 | valkey.persistence.size | string | `"1Gi"` |  |
 | valkey.persistence.storageClass | string | `""` |  |
+| valkey.podSecurityContext.fsGroup | int | `1000` |  |
+| valkey.podSecurityContext.fsGroupChangePolicy | string | `"OnRootMismatch"` |  |
+| valkey.podSecurityContext.runAsGroup | int | `1000` |  |
+| valkey.podSecurityContext.runAsNonRoot | bool | `true` |  |
+| valkey.podSecurityContext.runAsUser | int | `999` |  |
+| valkey.podSecurityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
+| valkey.securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| valkey.securityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | valkey.service.port | int | `6379` |  |
 
 ----------------------------------------------

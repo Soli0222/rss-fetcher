@@ -8,6 +8,8 @@ metadata:
     app.kubernetes.io/component: valkey
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "rss-fetcher.selectorLabels" . | nindent 6 }}
@@ -18,23 +20,49 @@ spec:
         {{- include "rss-fetcher.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: valkey
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.valkey.podSecurityContext | nindent 8 }}
       containers:
         - name: valkey
           image: "{{ .Values.valkey.image.repository }}:{{ .Values.valkey.image.tag }}"
           imagePullPolicy: {{ .Values.valkey.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.valkey.securityContext | nindent 12 }}
+          {{- with .Values.valkey.auth }}
+          {{- if .existingSecret }}
+          env:
+            - name: RSS_FETCHER_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret | quote }}
+                  key: {{ .passwordKey | quote }}
+          args:
+            - /bin/sh
+            - -ec
+            - |
+              : "${RSS_FETCHER_VALKEY_PASSWORD:?Valkey password must not be empty}"
+              umask 077
+              # Valkey ACLs accept password digests, so the password stays out of arguments and config files.
+              digest=$(printf '%s' "$RSS_FETCHER_VALKEY_PASSWORD" | sha256sum)
+              unset RSS_FETCHER_VALKEY_PASSWORD
+              printf 'user default reset on #%s ~* &* +@all\n' "${digest%% *}" > /tmp/rss-fetcher-users.acl
+              exec docker-entrypoint.sh valkey-server --aclfile /tmp/rss-fetcher-users.acl
+          {{- end }}
+          {{- end }}
           ports:
             - name: valkey
               containerPort: 6379
               protocol: TCP
-          {{- if .Values.valkey.persistence.enabled }}
           volumeMounts:
             - name: data
               mountPath: /data
-          {{- end }}
-      {{- if .Values.valkey.persistence.enabled }}
       volumes:
         - name: data
+          {{- if .Values.valkey.persistence.enabled }}
           persistentVolumeClaim:
             claimName: {{ include "rss-fetcher.fullname" . }}-valkey
-      {{- end }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
 {{- end }}

@@ -79,6 +79,12 @@ webhooks:
     post_interval: 2s
 ```
 
+## Helm で Valkey を利用する
+
+- 同梱 Valkey は既定の NetworkPolicy で、同じ Helm リリースの RSS Fetcher Pod からだけ接続できます。NetworkPolicy 対応の CNI が必要です。
+- パスワード認証を有効にする場合は、同じ namespace に Secret を用意し、`valkey.auth.existingSecret` と必要に応じて `valkey.auth.passwordKey`（既定 `password`）を指定します。外部 Valkey では `externalValkey.auth` を使います。認証を有効にする際は `RSS_FETCHER_VALKEY_PASSWORD` 対応のアプリイメージを指定してください。Secret の値を更新した場合は、該当する Pod を再起動してください。
+- 既存の Valkey PVC を引き継ぐ場合は、実行 UID `999`、GID `1000` で `/data` と既存ファイルを読み書きできることを先に確認してください。特にストレージが `fsGroup` を反映しない場合は、管理者が所有権を確認する必要があります。
+
 ## 開発・ビルド
 
 ### 外部認証なしのローカル QA

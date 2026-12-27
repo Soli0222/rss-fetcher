@@ -16,8 +16,19 @@ serviceAccount:
   name: ""
 
 podAnnotations: {}
-podSecurityContext: {}
-securityContext: {}
+automountServiceAccountToken: false
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  readOnlyRootFilesystem: true
 
 service:
   type: ClusterIP
@@ -87,6 +98,27 @@ valkey:
     repository: valkey/valkey
     tag: "9.1.0-alpine3.23"
     pullPolicy: IfNotPresent
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  auth:
+    # -- Name of an existing Secret to enable password authentication.
+    existingSecret: ""
+    # -- Key containing the nonempty Valkey password.
+    passwordKey: password
+  networkPolicy:
+    # -- Restrict access to the RSS Fetcher pods of this release.
+    enabled: true
   service:
     port: 6379
   persistence:
@@ -98,3 +130,8 @@ valkey:
 externalValkey:
   host: ""
   port: 6379
+  auth:
+    # -- Name of an existing Secret with the password for the external Valkey.
+    existingSecret: ""
+    # -- Key containing the nonempty external Valkey password.
+    passwordKey: password

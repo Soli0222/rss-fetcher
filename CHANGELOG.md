@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.7](https://github.com/Soli0222/rss-fetcher/compare/v1.5.6...v1.5.7) (2026-12-27)
+
+
+### バグ修正・依存関係の更新
+
+* **docker:** build with Go 1.27.5 and track the golang image without the alpine minor ([#134](https://github.com/Soli0222/rss-fetcher/issues/134)) ([c9ac167](https://github.com/Soli0222/rss-fetcher/commit/c9ac167511a284ba64bb8626b9f9ca9d4d5d8409))
+
 ## [1.5.6](https://github.com/Soli0222/rss-fetcher/compare/v1.5.5...v1.5.6) (2026-12-18)
 
 

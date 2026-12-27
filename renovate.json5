@@ -3,29 +3,12 @@
   extends: [
     'github>Soli0222/repo-baseline',
   ],
-  pinDigests: false,
-  timezone: 'Asia/Tokyo',
   rangeStrategy: 'bump',
   prConcurrentLimit: 20,
   prHourlyLimit: 10,
   reviewers: [
     'Soli0222',
   ],
-  assignees: [
-    'Soli0222',
-  ],
-  semanticCommits: 'enabled',
-  prCreation: 'immediate',
-  rebaseWhen: 'auto',
-  dependencyDashboard: {
-    enabled: true,
-  },
-  vulnerabilityAlerts: {
-    enabled: true,
-    labels: [
-      'security',
-    ],
-  },
   'helm-values': {
     enabled: false,
   },
@@ -67,6 +50,9 @@
       bumpType: 'patch',
     },
   ],
+  // automerge の基本方針（非 major 自動 / major 手動）は
+  // github>Soli0222/repo-baseline 側で一元管理する。
+  // ここには chart 経路 B の例外だけを残す。
   packageRules: [
     {
       matchDepNames: [
@@ -74,14 +60,12 @@
       ],
       groupName: 'golang version',
       commitMessageTopic: 'Go version',
-      automerge: true,
     },
     {
       matchManagers: [
         'github-actions',
       ],
       commitMessageTopic: 'GitHub Action {{depName}}',
-      automerge: true,
     },
     {
       matchManagers: [
@@ -89,19 +73,14 @@
       ],
       commitMessageTopic: 'Go {{depName}}',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     {
       matchManagers: [
         'docker-compose',
         'dockerfile',
       ],
-      matchDepNames: [
-        '!golang',
-      ],
       commitMessageTopic: 'Docker {{depName}}',
       semanticCommitType: 'fix',
-      automerge: true,
     },
     {
       matchManagers: [

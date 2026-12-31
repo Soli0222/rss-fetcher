@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mmcdole/gofeed"
+	"github.com/mmcdole/gofeed/v2"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
@@ -35,7 +35,6 @@ type Fetcher struct {
 	store                           state.Store
 	whClient                        *webhook.Client
 	webhooks                        []config.Webhook
-	parser                          *gofeed.Parser
 	skipInitialNotify               bool
 	initialWarmupStableObservations int
 	maxNotificationsPerFeedPerRun   int
@@ -47,7 +46,6 @@ func NewFetcher(store state.Store, whClient *webhook.Client, webhooks []config.W
 		store:                           store,
 		whClient:                        whClient,
 		webhooks:                        webhooks,
-		parser:                          gofeed.NewParser(),
 		skipInitialNotify:               feedsConfig.SkipInitialNotify,
 		initialWarmupStableObservations: feedsConfig.InitialWarmupStableObservations,
 		maxNotificationsPerFeedPerRun:   feedsConfig.MaxNotificationsPerFeedPerRun,
@@ -61,7 +59,7 @@ func (f *Fetcher) ProcessFeed(ctx context.Context, feedConfig config.Feed) {
 	logger := slog.With("feed", feedLabel, "feed_url", feedURL)
 	logger.Info("Checking feed")
 
-	feed, err := f.parser.ParseURLWithContext(feedURL, ctx)
+	feed, err := gofeed.ParseURL(ctx, feedURL)
 	if err != nil {
 		logger.Error("Failed to parse feed", "error", err)
 		metricFetchCount.WithLabelValues(feedLabel, "error").Inc()
@@ -82,9 +80,9 @@ func (f *Fetcher) ProcessFeed(ctx context.Context, feedConfig config.Feed) {
 	}
 
 	sort.Slice(items, func(i, j int) bool {
-		return items[i].PublishedParsed.Before(*items[j].PublishedParsed)
+		return items[i].Published.Before(items[j].Published)
 	})
-	latest := *items[len(items)-1].PublishedParsed
+	latest := items[len(items)-1].Published
 
 	if errors.Is(stateErr, state.ErrNoState) {
 		if !f.skipInitialNotify {
@@ -123,7 +121,7 @@ func (f *Fetcher) processReadyFeed(ctx context.Context, logger *slog.Logger, fee
 	}
 
 	if f.maxNotificationsPerFeedPerRun > 0 && len(newItems) > f.maxNotificationsPerFeedPerRun {
-		nextState := state.NewReadyStateAfter(*newItems[len(newItems)-1].PublishedParsed, feedState.NotifyAfter)
+		nextState := state.NewReadyStateAfter(newItems[len(newItems)-1].Published, feedState.NotifyAfter)
 		if err := f.store.SetFeedState(feedURL, nextState); err != nil {
 			logger.Error("Failed to advance state after suppressing notification burst", "error", err, "count", len(newItems))
 			return
@@ -139,7 +137,7 @@ func (f *Fetcher) processReadyFeed(ctx context.Context, logger *slog.Logger, fee
 			FeedTitle:   feedTitle,
 			ItemTitle:   item.Title,
 			ItemURL:     item.Link,
-			PublishedAt: *item.PublishedParsed,
+			PublishedAt: item.Published,
 		}
 
 		for _, wh := range f.webhooks {
@@ -149,7 +147,7 @@ func (f *Fetcher) processReadyFeed(ctx context.Context, logger *slog.Logger, fee
 		}
 
 		metricNewItems.WithLabelValues(feedLabel).Inc()
-		nextState := state.NewReadyStateAfter(*item.PublishedParsed, feedState.NotifyAfter)
+		nextState := state.NewReadyStateAfter(item.Published, feedState.NotifyAfter)
 		if err := f.store.SetFeedState(feedURL, nextState); err != nil {
 			logger.Error("Failed to update feed state after notification", "error", err, "title", item.Title)
 			return
@@ -183,14 +181,15 @@ func (f *Fetcher) processWarmingFeed(feedURL string, logger *slog.Logger, feedSt
 	logger.Info("Feed warmup continuing; notification skipped", "latest", feedState.LastPublishedAt, "stable_observations", feedState.WarmupStableObservations, "required", f.initialWarmupStableObservations)
 }
 
-func itemsWithPublishedTime(items []*gofeed.Item) []*gofeed.Item {
+func itemsWithPublishedTime(items []gofeed.Item) []*gofeed.Item {
 	out := make([]*gofeed.Item, 0, len(items))
-	for _, item := range items {
-		if item.PublishedParsed == nil {
-			if item.UpdatedParsed == nil {
+	for i := range items {
+		item := &items[i]
+		if item.Published.IsZero() {
+			if item.Updated.IsZero() {
 				continue
 			}
-			item.PublishedParsed = item.UpdatedParsed
+			item.Published = item.Updated
 		}
 		out = append(out, item)
 	}
@@ -200,7 +199,7 @@ func itemsWithPublishedTime(items []*gofeed.Item) []*gofeed.Item {
 func itemsAfter(items []*gofeed.Item, baseline, notifyAfter time.Time) []*gofeed.Item {
 	out := make([]*gofeed.Item, 0, len(items))
 	for _, item := range items {
-		if item.PublishedParsed.After(baseline) && (notifyAfter.IsZero() || item.PublishedParsed.After(notifyAfter)) {
+		if item.Published.After(baseline) && (notifyAfter.IsZero() || item.Published.After(notifyAfter)) {
 			out = append(out, item)
 		}
 	}

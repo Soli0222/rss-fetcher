@@ -214,6 +214,67 @@ func TestReadyFeedStopsAfterStateWriteFailure(t *testing.T) {
 	}
 }
 
+func TestAtomUsesUpdatedOnlyWhenPublishedIsMissing(t *testing.T) {
+	const atom = `<feed xmlns="http://www.w3.org/2005/Atom">
+		<title>Atom feed</title>
+		<entry><title>undated</title></entry>
+		<entry>
+			<title>old publication</title>
+			<published>2026-01-01T00:00:00Z</published>
+			<updated>2026-01-04T00:00:00Z</updated>
+		</entry>
+		<entry>
+			<title>updated only</title>
+			<link href="https://example.com/updated"/>
+			<updated>2026-01-03T00:00:00Z</updated>
+		</entry>
+	</feed>`
+	feedServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/atom+xml")
+		if _, err := fmt.Fprint(w, atom); err != nil {
+			t.Errorf("write Atom response: %v", err)
+		}
+	}))
+	defer feedServer.Close()
+
+	payloads := make(chan webhook.Payload, 3)
+	webhookServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload webhook.Payload
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			t.Errorf("decode webhook payload: %v", err)
+		}
+		payloads <- payload
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer webhookServer.Close()
+
+	store := state.NewMemoryStore()
+	baseline := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	if err := store.SetFeedState(feedServer.URL, state.NewReadyState(baseline)); err != nil {
+		t.Fatal(err)
+	}
+	fetcher := NewFetcher(store, webhook.NewClient(), []config.Webhook{{
+		Name: "test",
+		URL:  webhookServer.URL,
+	}}, &config.FeedsConfig{})
+	fetcher.ProcessFeed(context.Background(), config.Feed{URL: feedServer.URL})
+
+	if got := len(payloads); got != 1 {
+		t.Fatalf("webhook calls = %d, want 1", got)
+	}
+	wantTime := time.Date(2026, 1, 3, 0, 0, 0, 0, time.UTC)
+	if got := <-payloads; got.ItemTitle != "updated only" || got.ItemURL != "https://example.com/updated" || !got.PublishedAt.Equal(wantTime) {
+		t.Errorf("webhook payload = %+v, want updated-only item with its link and updated timestamp", got)
+	}
+	feedState, err := store.GetFeedState(feedServer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !feedState.LastPublishedAt.Equal(wantTime) {
+		t.Errorf("baseline = %s, want %s", feedState.LastPublishedAt, wantTime)
+	}
+}
+
 type failingWriteStore struct {
 	state.Store
 }

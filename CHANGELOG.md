@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.8](https://github.com/Soli0222/rss-fetcher/compare/v1.5.7...v1.5.8) (2027-01-02)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update go github.com/mmcdole/gofeed to v2 ([#124](https://github.com/Soli0222/rss-fetcher/issues/124)) ([9a4ec8a](https://github.com/Soli0222/rss-fetcher/commit/9a4ec8ab78029e9cae1e51afe2a984cee4da422e))
+* **security:** harden RSS Fetcher and bundled Valkey ([#138](https://github.com/Soli0222/rss-fetcher/issues/138)) ([d5b141b](https://github.com/Soli0222/rss-fetcher/commit/d5b141ba24cb03bc356c568c039030cbc028ef9c))
+
 ## [1.5.7](https://github.com/Soli0222/rss-fetcher/compare/v1.5.6...v1.5.7) (2026-12-27)
 
 
